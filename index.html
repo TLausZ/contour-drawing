@@ -284,7 +284,7 @@
       <button id="btnLoad">load image</button>
       <button id="btnExample">example</button>
     </div>
-    <input type="file" id="fileInput" accept="image/*" hidden>
+    <input type="file" id="fileInput" accept="image/*,.heic,.heif" hidden>
 
     <div class="ctrl">
       <label>mode</label>
@@ -1116,7 +1116,10 @@ function fitView() {
 }
 window.addEventListener('resize', fitView);
 
+let loadId = 0;
+
 function loadImage(src, name) {
+  loadId++;
   const img = new Image();
   img.onload = () => {
     sourceImg = img;
@@ -1133,6 +1136,44 @@ function loadImage(src, name) {
   img.src = src;
 }
 
+// heic: safari dekodiert selbst, sonst wird heic-to erst bei bedarf geladen
+const isHeic = f => /\.hei[cf]$/i.test(f.name) || /^image\/hei[cf]/.test(f.type);
+let heicLib = null;
+
+function loadHeicLib() {
+  heicLib ??= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'vendor/heic-to/heic-to.js';
+    s.onload = () => resolve(HeicTo);
+    s.onerror = () => { heicLib = null; s.remove(); reject(new Error('heic decoder could not be loaded')); };
+    document.head.appendChild(s);
+  });
+  return heicLib;
+}
+
+async function openFile(f) {
+  const url = URL.createObjectURL(f);
+  if (!isHeic(f)) { loadImage(url, f.name); return; }
+  const id = ++loadId;   // spaeter geladenes bild hat vorrang
+  try {
+    const probe = new Image();
+    probe.src = url;
+    await probe.decode();
+    if (id === loadId) loadImage(url, f.name);
+    return;
+  } catch { URL.revokeObjectURL(url); }
+  if (id !== loadId) return;
+  setStatus('converting heic …');
+  try {
+    const heicTo = await loadHeicLib();
+    const jpeg = await heicTo({ blob: f, type: 'image/jpeg', quality: 0.95 });
+    if (id === loadId) loadImage(URL.createObjectURL(jpeg), f.name);
+  } catch (e) {
+    console.error(e);
+    if (id === loadId) setStatus('heic image could not be loaded');
+  }
+}
+
 $('ptoggle').addEventListener('click', () => {
   const hidden = $('panel').classList.toggle('hidden');
   $('ptoggle').classList.toggle('hidden', hidden);
@@ -1144,7 +1185,7 @@ $('ptoggle').addEventListener('click', () => {
 $('btnLoad').addEventListener('click', () => $('fileInput').click());
 $('fileInput').addEventListener('change', () => {
   const f = $('fileInput').files[0];
-  if (f) loadImage(URL.createObjectURL(f), f.name);
+  if (f) openFile(f);
 });
 $('btnExample').addEventListener('click', () => loadImage(DEMO, 'warhol.jpg'));
 
@@ -1152,7 +1193,7 @@ document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => {
   e.preventDefault();
   const f = e.dataTransfer.files[0];
-  if (f && f.type.startsWith('image/')) loadImage(URL.createObjectURL(f), f.name);
+  if (f && (f.type.startsWith('image/') || isHeic(f))) openFile(f);
 });
 
 // ---- quellpunkte ----

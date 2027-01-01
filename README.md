@@ -36,6 +36,9 @@ file and preloaded as a demo image on startup.
 
 - Load your own image via drag & drop or "load image"; "example" reloads the
   Warhol portrait
+- HEIC photos work too. Browsers that cannot decode them (all except Safari)
+  load the bundled [heic-to](https://github.com/hoppergee/heic-to) decoder on
+  first use, so keep the `vendor` folder next to `index.html`
 - Three drawing modes: fast marching (geodesic contours, as in the CLI),
   difference (interference pattern between two source-point sets, points
   alternate between the sets) and single line (differential growth, one closed line that never
@@ -109,4 +112,5 @@ web app.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The bundled HEIC decoder `vendor/heic-to` (1.6.7) is
+LGPL-3.0, see [its license](vendor/heic-to/LICENSE).
